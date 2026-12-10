@@ -7,6 +7,11 @@
 <meta name="claude:search" content="Jurnal pembibitan entok untuk mencatat populasi, pakan, dan kas harian. Menghitung kebutuhan pakan serta membuat laporan bulanan dan PDF.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A6%86%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#2f5d3a">
+  <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jurnal Kandang">
 <style>
 :root{--bg:#f3f1ea;--sf:#fffdf8;--tx:#23291f;--mu:#6a7160;--ln:#d9d6c8;--ac:#2f5d3a;--ac2:#e9efe2;--ng:#a3382c;--ok:#2f5d3a;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -536,5 +541,6 @@ render();
   }catch(e){stat()}
 })();
 </script>
+<script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 </body>
 </html>
