@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Jurnal pembibitan entok untuk mencatat populasi, pakan, dan kas harian. Menghitung kebutuhan pakan serta membuat laporan bulanan dan PDF.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%A6%86%3C/text%3E%3C/svg%3E">
 <meta name="theme-color" content="#2f5d3a">
-  <link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -50,7 +50,11 @@ tr:last-child td{border-bottom:0}
 textarea{min-height:90px;font:12px monospace}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row button{width:auto;padding:8px 14px}
 @media print{nav,form,.noprint,.x{display:none!important}body{background:#fff;color:#000}}
-body.gate #st,body.gate #nav,body.gate #main{display:none} #lg{grid-template-columns:1fr;max-width:380px;margin:20px auto;padding:20px;gap:12px} #lg .pw{display:flex;gap:8px;align-items:center}#lg .pw input{flex:1} </style>
+body.gate #st,body.gate #nav,body.gate #main{display:none}
+#lg{grid-template-columns:1fr;max-width:380px;margin:20px auto;padding:20px;gap:12px}
+#lg .pw{display:flex;gap:8px;align-items:center}#lg .pw input{flex:1}
+body.ro form[data-f]{display:none}
+</style>
 </head>
 <body class="gate">
 <div class="w">
@@ -79,11 +83,13 @@ if(db.saldoAwal==null)db.saldoAwal=500000;
 db.pop.forEach(fixK);
 if(db.dStart==null)db.dStart=60;if(db.dGrow==null)db.dGrow=120;
 /* ===== Lapisan database online (capability db). Tanpa db => mode lokal (localStorage) ===== */
-let sb=null,sbMail='';
+let sb=null,sbMail='',role='pemilik',sbUid='';
+const LTD=()=>role==='pegawai'||role==='tamu';
+const K=h=>LTD()?'':h;
 let remote=null,ready=true,slow=false,canWrite=true,lastErr='',localLeft=null,dirty=false,armLoad=false,cadMsg='',cadTxt='';
 const COLS=['pop','pakan','kas'];
 const save=()=>{if(remote)return;try{localStorage.setItem('entok_v1',JSON.stringify(db))}catch(e){}};
-const errTxt=e=>{const c=e&&e.code;return c==='quota_exceeded'?'Kapasitas database penuh. Hapus catatan lama atau hubungi pemilik.':(c==='invalid_argument'||c==='not_granted'||c==='revoked')?'Akun ini tidak punya izin menyimpan data. Minta pemilik memberi akses Contributor atau Editor.':'Gagal menyimpan ke database online. Periksa koneksi lalu coba lagi.'};
+const errTxt=e=>{const c=e&&e.code;if((c==='no_table'||c==='no_policy')&&e.message)return e.message;if(c==='unavailable'&&e.message)return 'Gagal menyimpan ke database online: '+e.message;return c==='quota_exceeded'?'Kapasitas database penuh. Hapus catatan lama atau hubungi pemilik.':(c==='invalid_argument'||c==='not_granted'||c==='revoked')?'Akun ini tidak punya izin menyimpan data. Minta pemilik memberi akses Contributor atau Editor.':'Gagal menyimpan ke database online. Periksa koneksi lalu coba lagi.'};
 let errT=null;
 function fail(e,txt){lastErr=txt||errTxt(e);stat();clearTimeout(errT);errT=setTimeout(()=>{lastErr='';stat()},9000)}
 function stat(){const s=$('#st');if(!s)return;let t,c='';
@@ -92,20 +98,20 @@ function stat(){const s=$('#st');if(!s)return;let t,c='';
   else if(!ready)t='Menghubungkan ke database online…';
   else if(slow)t='Online, tetapi data belum terjangkau. Tampilan mungkin belum yang terbaru.';
   else if(!canWrite)t='Online (hanya-baca): akun ini tidak dapat mengubah data.';
-  else{t='● Online: data tersinkron di semua perangkat.'+(sbMail?' Masuk sebagai '+sbMail+'.':'');c='pos'}
+  else{t='● Online: data tersinkron di semua perangkat.'+(sbMail?' Masuk sebagai '+sbMail+(role==='pegawai'?' (pegawai)':role==='tamu'?' (tamu, hanya lihat)':'')+'.':'');c='pos'}
   s.textContent=t;s.className='sub noprint '+c;
   if(sb&&sbMail){const b=document.createElement('button');b.type='button';b.className='x';b.textContent='Keluar';b.style.marginLeft='8px';
     b.onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};s.appendChild(b)}}
 function fixK(r){if(r&&(r.kat==='DOC / anak'||r.kat==='DoD / anak'))r.kat='DOD / anak';if(r&&(r.kat==='Indukan jantan'||r.kat==='Indukan betina'))r.kat='Grower';return r}
 const setCol=(k,snap)=>{db[k]=snap.docs.map(x=>fixK(Object.assign({},x.data(),{id:+x.id})))};
-function resync(k){if(!remote)return;if(k==='meta')remote.doc('meta/settings').get().then(d=>{if(d.exists)applyMeta(d.data());softRender()}).catch(()=>{});else remote.collection(k).get().then(s=>{setCol(k,s);softRender()}).catch(()=>{})}
+function resync(k){if(!remote)return;if(k==='meta')remote.doc(LTD()?'meta/pakan':'meta/settings').get().then(d=>{if(d.exists)applyMeta(d.data());softRender()}).catch(()=>{});else remote.collection(k).get().then(s=>{setCol(k,s);softRender()}).catch(()=>{})}
 let wq=Promise.resolve();
 const wr=(k,fn)=>{wq=wq.then(fn).catch(e=>{fail(e);resync(k)})};
 function upsert(k,r){const i=db[k].findIndex(x=>x.id===r.id);if(i>=0)db[k][i]=r;else db[k].push(r);
   if(remote)wr(k,()=>remote.collection(k).doc(String(r.id)).set(r));else save()}
 function remove(k,id){db[k]=db[k].filter(r=>String(r.id)!==String(id));
   if(remote)wr(k,()=>remote.collection(k).doc(String(id)).delete());else save()}
-function saveMeta(){if(remote)wr('meta',()=>remote.doc('meta/settings').set(metaObj()));else save()}
+function saveMeta(){if(LTD())return;if(remote)wr('meta',async()=>{await remote.doc('meta/settings').set(metaObj());await remote.doc('meta/pakan').set({dStart:db.dStart,dGrow:db.dGrow})});else save()}
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
 const metaObj=()=>({saldoAwal:db.saldoAwal,dStart:db.dStart,dGrow:db.dGrow});
 function applyMeta(o){if(o.saldoAwal!=null)db.saldoAwal=+o.saldoAwal||0;if(o.dStart!=null)db.dStart=cl(+o.dStart||60,25,90);if(o.dGrow!=null)db.dGrow=cl(+o.dGrow||120,100,150)}
@@ -161,7 +167,7 @@ const cls=n=>n<0?'neg':'pos';
 function tbl(cols,rows,key){
   if(!rows.length)return '<div class="tw"><div class="em">Belum ada catatan. Isi formulir di atas untuk memulai.</div></div>';
   return `<div class="tw"><table><tr>${cols.map(c=>`<th class="${c[2]||''}">${c[0]}</th>`).join('')}<th></th></tr>`+
-  rows.map(r=>`<tr>${cols.map(c=>`<td class="${c[2]||''}">${c[1](r)}</td>`).join('')}<td>${r.auto?'<span class="sub">Otomatis</span>':`<button class="x e" data-ed="${key}:${r.id}">Ubah</button><button class="x" data-del="${key}:${r.id}">${armed===key+':'+r.id?'Yakin hapus?':'Hapus'}</button>`}</td></tr>`).join('')+'</table></div>';
+  rows.map(r=>`<tr>${cols.map(c=>`<td class="${c[2]||''}">${c[1](r)}</td>`).join('')}<td>${r.auto?'<span class="sub">Otomatis</span>':`${role==='pemilik'||(role==='pegawai'&&r.by===sbUid)?`<button class="x e" data-ed="${key}:${r.id}">Ubah</button>`:''}${role==='pemilik'?`<button class="x" data-del="${key}:${r.id}">${armed===key+':'+r.id?'Yakin hapus?':'Hapus'}</button>`:''}`}</td></tr>`).join('')+'</table></div>';
 }
 const nowT=()=>new Date().toTimeString().slice(0,5);
 let pakPer='';
@@ -177,8 +183,8 @@ function vRing(){
   <div class="c"><b>${nf(pakanBal(r=>r.fase==='Starter'))} kg</b><span>Stok Pakan Fase Starter</span></div>
   <div class="c"><b>${nf(pakanBal(r=>r.fase==='Grower/Induk'))} kg</b><span>Stok Pakan Fase Grower/Induk</span></div>
   ${db.pakan.some(r=>!r.fase)?`<div class="c"><b>${nf(pakanBal(r=>!r.fase))} kg</b><span>Stok belum ditentukan fase</span></div>`:''}
-  <div class="c"><b class="${cls(saldo)}">${rp(saldo)}</b><span>Selisih kas bulan ini</span></div>
-  <div class="c"><b class="${cls(db.saldoAwal+kasBal(()=>true))}">${rp(db.saldoAwal+kasBal(()=>true))}</b><span>Saldo kas sekarang</span></div>
+  ${K(`<div class="c"><b class="${cls(saldo)}">${rp(saldo)}</b><span>Selisih kas bulan ini</span></div>
+  <div class="c"><b class="${cls(db.saldoAwal+kasBal(()=>true))}">${rp(db.saldoAwal+kasBal(()=>true))}</b><span>Saldo kas sekarang</span></div>`)}
   <div class="c"><b>${nf(mati)}</b><span>Kematian bulan ini</span></div></div>
   <h2>Pakan hari ini</h2>
   <div class="g"><div class="c"><b>${nf(hr)} kg</b><span>Kebutuhan total sehari</span></div>
@@ -190,7 +196,7 @@ function vRing(){
   <p class="sub">Telur tetas tidak dihitung. Starter = kategori "DOD / anak" (pakan pabrikan, ${nf(db.dStart)} g per ekor). Grower/indukan = kategori Grower (${nf(db.dGrow)} g per ekor), dibagi dua kali makan: 40% pagi, 60% sore. Dosis bisa diubah di tab Pakan.</p>
   <h2>Populasi per kategori</h2>
   <div class="tw"><table><tr><th>Kategori</th><th class="r">Jumlah</th></tr>${KAT.map(k=>`<tr><td>${k}</td><td class="r">${nf(p[k])}</td></tr>`).join('')}</table></div>
-  <h2>Kas 5 transaksi terakhir</h2>${tbl([['Tanggal',r=>r.tgl],['Kategori',r=>esc(r.kat)],['Jumlah',r=>`<span class="${r.tipe==='Masuk'?'pos':'neg'}">${r.tipe==='Masuk'?'+':'−'} ${rp(r.jml)}</span>`,'r']],byDate(db.kas).slice(0,5),'kas')}`;
+  ${K('<h2>Kas 5 transaksi terakhir</h2>')}${LTD()?'':tbl([['Tanggal',r=>r.tgl],['Kategori',r=>esc(r.kat)],['Jumlah',r=>`<span class="${r.tipe==='Masuk'?'pos':'neg'}">${r.tipe==='Masuk'?'+':'−'} ${rp(r.jml)}</span>`,'r']],byDate(db.kas).slice(0,5),'kas')}`;
 }
 function vPop(){
   const p=popBal(()=>true);
@@ -227,7 +233,7 @@ function vPakan(){
   <label>Jumlah (kg)<input type="number" name="kg" min="0.1" step="0.1" required></label>
   <label>Total harga beli (Rp)<input type="number" name="harga" min="0" step="1"></label>
   <label>Keterangan<input name="ket" placeholder="mis. nama toko, kandang"></label>
-  <label class="ck"><input type="checkbox" name="kas" checked> Catat ke kas jika membeli</label>
+  ${K('<label class="ck"><input type="checkbox" name="kas" checked> Catat ke kas jika membeli</label>')}
   <button class="p">Simpan catatan</button></form>
   <div class="g" style="margin-top:12px"><div class="c"><b>${nf(pakanBal(()=>true))} kg</b><span>Stok pakan sekarang</span></div></div>
   <h2>Racikan pakan fase starter (umur 7–21 hari)</h2>
@@ -353,6 +359,8 @@ const localSave={save:async({filename,data})=>{
   return {status:'saved'}}};
 const sbOn=()=>{const c=window.SUPABASE_CONFIG;return !!(c&&c.url&&c.key&&!/^ISI_/.test(c.url)&&window.supabase)};
 function sbErr(e){const st=e&&e.status,c=e&&e.code;
+  if(c==='PGRST205'||c==='42P01'||st===404)return{code:'no_table',message:'Tabel jurnal_records tidak ditemukan. Jalankan supabase-setup.sql di SQL Editor Supabase, atau periksa URL proyek di bagian atas index.html.'};
+  if(c==='42501'||st===401||st===403)return{code:'no_policy',message:'Akses ditolak oleh aturan database. Pastikan seluruh isi supabase-setup.sql (termasuk bagian policy) sudah dijalankan, lalu masuk ulang.'};
   return {code:c==='42501'||st===401||st===403?'not_granted':st===429?'resource_exhausted':'unavailable',message:e&&e.message}}
 function sbAdapter(cl){
   const T='jurnal_records',subs={};let ch=null,tm={};
@@ -385,7 +393,29 @@ function showLogin(){
     if(r.error){b.disabled=false;lastErr='Email atau kata sandi salah, atau akun belum didaftarkan oleh pemilik.';stat();return}
     location.reload()});
   w.insertBefore(f,nav)}
-function showLogin(){   if($('#lg'))return;   const f=document.createElement('form');f.id='lg';   f.innerHTML='<h2 style="margin:0">Masuk</h2><p class="sub" style="margin:0">Masuk dengan akun yang didaftarkan oleh pemilik.</p>'+     '<label>Email<input type="email" name="em" autocomplete="username" required></label>'+     '<label>Kata sandi<span class="pw"><input type="password" name="pw" autocomplete="current-password" required><button type="button" class="x e" style="margin:0">Lihat</button></span></label>'+     '<p id="lgmsg" class="neg" role="alert" style="margin:0;min-height:1.3em"></p><button class="p">Masuk</button>'+     '<p class="sub" style="margin:0">Lupa kata sandi atau belum punya akun? Hubungi pemilik.</p>';   const pw=f.elements.pw,tg=f.querySelector('.pw .x');   tg.onclick=()=>{const h=pw.type==='password';pw.type=h?'text':'password';tg.textContent=h?'Sembunyi':'Lihat'};   f.addEventListener('submit',async e=>{     e.preventDefault();e.stopPropagation();     const m=f.querySelector('#lgmsg'),b=f.querySelector('button.p');     m.textContent='';b.disabled=true;b.textContent='Memeriksa…';     let r;try{r=await sb.auth.signInWithPassword({email:f.elements.em.value.trim(),password:pw.value})}catch(x){r={error:{message:'network'}}}     if(r.error){b.disabled=false;b.textContent='Masuk';       const t=String(r.error.message||'').toLowerCase();       m.textContent=t.includes('invalid')?'Email atau kata sandi salah.':t.includes('confirm')?'Akun belum dikonfirmasi. Hubungi pemilik.':'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.';return}     location.reload()});   $('.w').insertBefore(f,$('#st'));   f.elements.em.focus(); } async function pdfEnv(say){
+function showLogin(){
+  if($('#lg'))return;
+  const f=document.createElement('form');f.id='lg';
+  f.innerHTML='<h2 style="margin:0">Masuk</h2><p class="sub" style="margin:0">Masuk dengan akun yang didaftarkan oleh pemilik.</p>'+
+    '<label>Email<input type="email" name="em" autocomplete="username" required></label>'+
+    '<label>Kata sandi<span class="pw"><input type="password" name="pw" autocomplete="current-password" required><button type="button" class="x e" style="margin:0">Lihat</button></span></label>'+
+    '<p id="lgmsg" class="neg" role="alert" style="margin:0;min-height:1.3em"></p><button class="p">Masuk</button>'+
+    '<p class="sub" style="margin:0">Lupa kata sandi atau belum punya akun? Hubungi pemilik.</p>';
+  const pw=f.elements.pw,tg=f.querySelector('.pw .x');
+  tg.onclick=()=>{const h=pw.type==='password';pw.type=h?'text':'password';tg.textContent=h?'Sembunyi':'Lihat'};
+  f.addEventListener('submit',async e=>{
+    e.preventDefault();e.stopPropagation();
+    const m=f.querySelector('#lgmsg'),b=f.querySelector('button.p');
+    m.textContent='';b.disabled=true;b.textContent='Memeriksa…';
+    let r;try{r=await sb.auth.signInWithPassword({email:f.elements.em.value.trim(),password:pw.value})}catch(x){r={error:{message:'network'}}}
+    if(r.error){b.disabled=false;b.textContent='Masuk';
+      const t=String(r.error.message||'').toLowerCase();
+      m.textContent=t.includes('invalid')?'Email atau kata sandi salah.':t.includes('confirm')?'Akun belum dikonfirmasi. Hubungi pemilik.':'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.';return}
+    location.reload()});
+  $('.w').insertBefore(f,$('#st'));
+  f.elements.em.focus();
+}
+async function pdfEnv(say){
   const J=window.jspdf&&window.jspdf.jsPDF;
   if(!J||!J.API.autoTable){say('Pustaka PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.');return null}
   let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
@@ -464,7 +494,7 @@ async function riwayatPakan(){
   catch(e){say(e&&e.code==='declined'?'Unduhan dibatalkan.':'Gagal menyimpan PDF ('+((e&&e.code)||'galat')+').')}
 }
 function render(){if(!sbOn()||(sb&&sbMail))document.body.classList.remove('gate');
-  $('#nav').innerHTML=TABS.map(t=>`<button data-tab="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
+  $('#nav').innerHTML=TABS.filter(t=>!LTD()||['ring','pop','pakan'].includes(t[0])).map(t=>`<button data-tab="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#main').innerHTML=(remote&&!ready)?'<div class="em">Memuat data dari database online…</div>':V[tab]();
   stat();
   applyEdit();
@@ -502,13 +532,13 @@ document.addEventListener('input',e=>{const i=e.target.id;if(i==='bk')cadTxt=e.t
   if(i==='grN'||i==='grD')hitGrow()});
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,k=f.dataset.f,d=Object.fromEntries(new FormData(f));
-  const r={id:Date.now()+Math.floor(Math.random()*999),tgl:d.tgl};
+  const r={id:Date.now()+Math.floor(Math.random()*999),tgl:d.tgl};if(sbUid)r.by=sbUid;
   if(k==='pop')Object.assign(r,{kat:d.kat,jenis:d.jenis,jml:+d.jml,ket:d.ket});
   let extra=null;
   if(k==='pakan'){Object.assign(r,{jenis:d.jenis.trim(),tipe:d.tipe,kg:+d.kg,harga:+d.harga||0,jam:d.jam||'',ket:d.ket||'',fase:d.fase||''});
     if(d.kas&&r.harga>0&&r.tipe.includes('+'))extra={id:r.id+1,tgl:r.tgl,tipe:'Keluar',kat:'Pakan (Dedak/Konsentrat/Jagung)',jml:r.harga,ket:'Beli pakan: '+r.jenis}}
   if(k==='kas')Object.assign(r,{tipe:(KM[d.kat]||[])[1]||'Keluar',kat:d.kat,jml:+d.jml,ket:d.ket});
-  if(ed&&ed.k===k){r.id=ed.id;ed=null}
+  if(ed&&ed.k===k){const o=db[k].find(x=>x.id===ed.id);r.id=ed.id;if(o&&o.by)r.by=o.by;else delete r.by;ed=null}
   upsert(k,r);if(extra)upsert('kas',extra);
   render();
 });
@@ -520,7 +550,15 @@ render();
       const c=window.SUPABASE_CONFIG;sb=window.supabase.createClient(c.url,c.key);
       const g=await sb.auth.getSession();
       if(!g.data||!g.data.session){showLogin();return}
-      sbMail=g.data.session.user.email;d=sbAdapter(sb);
+      sbMail=g.data.session.user.email;sbUid=g.data.session.user.id;
+      const rr=await sb.rpc('jurnal_role');
+      role=(rr&&rr.data)||'';
+      if(role!=='pemilik'&&role!=='pegawai'&&role!=='tamu'){
+        role='';document.body.classList.remove('gate');$('#nav').innerHTML='';
+        $('#main').innerHTML='<div class="em">'+(rr&&rr.error?'Peran akun belum bisa dibaca. Pemilik perlu menjalankan supabase-setup.sql versi terbaru, lalu Anda masuk ulang.':'Akun ini belum diberi peran. Hubungi pemilik untuk didaftarkan sebagai pegawai.')+'</div>';
+        lastErr='Akun ini belum punya peran, jadi data belum bisa dibuka.';stat();return}
+      if(role==='tamu')document.body.classList.add('ro');
+      d=sbAdapter(sb);
       sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT')location.reload()});
     }else{
       if(!window.claude||!window.claude.use)return;
@@ -531,12 +569,12 @@ render();
     if(db.pop.length+db.pakan.length+db.kas.length)localLeft=JSON.parse(JSON.stringify(db));
     db={pop:[],pakan:[],kas:[],saldoAwal:500000,dStart:60,dGrow:120};
     remote=d;ready=false;
-    const need=new Set(['pop','pakan','kas','meta']);let tm=null;
+    const need=new Set(LTD()?['pop','pakan','meta']:['pop','pakan','kas','meta']);let tm=null;
     const got=k=>{need.delete(k);if(!need.size){clearTimeout(tm);ready=true;slow=false}softRender()};
     tm=setTimeout(()=>{if(!ready){ready=true;slow=true;render()}},10000);
     const rerr=k=>()=>{fail(null,'Tidak dapat membaca data online. Pastikan Anda masuk ke akun yang diberi akses.');got(k)};
-    COLS.forEach(k=>d.collection(k).onSnapshot(snap=>{setCol(k,snap);if(!need.has(k)){softRender();return}got(k)},rerr(k)));
-    d.doc('meta/settings').onSnapshot(sn=>{if(sn.exists)applyMeta(sn.data());if(!need.has('meta')){softRender();return}got('meta')},rerr('meta'));
+    (LTD()?['pop','pakan']:COLS).forEach(k=>d.collection(k).onSnapshot(snap=>{setCol(k,snap);if(!need.has(k)){softRender();return}got(k)},rerr(k)));
+    d.doc(LTD()?'meta/pakan':'meta/settings').onSnapshot(sn=>{if(sn.exists)applyMeta(sn.data());if(!need.has('meta')){softRender();return}got('meta')},rerr('meta'));
     render();
   }catch(e){stat()}
 })();
