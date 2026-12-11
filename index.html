@@ -96,7 +96,7 @@ function stat(){const s=$('#st');if(!s)return;let t,c='';
   s.textContent=t;s.className='sub noprint '+c;
   if(sb&&sbMail){const b=document.createElement('button');b.type='button';b.className='x';b.textContent='Keluar';b.style.marginLeft='8px';
     b.onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};s.appendChild(b)}}
-function fixK(r){if(r&&(r.kat==='DOC / anak'||r.kat==='DoD / anak'))r.kat='DOD / anak';return r}
+function fixK(r){if(r&&(r.kat==='DOC / anak'||r.kat==='DoD / anak'))r.kat='DOD / anak';if(r&&(r.kat==='Indukan jantan'||r.kat==='Indukan betina'))r.kat='Grower';return r}
 const setCol=(k,snap)=>{db[k]=snap.docs.map(x=>fixK(Object.assign({},x.data(),{id:+x.id})))};
 function resync(k){if(!remote)return;if(k==='meta')remote.doc('meta/settings').get().then(d=>{if(d.exists)applyMeta(d.data());softRender()}).catch(()=>{});else remote.collection(k).get().then(s=>{setCol(k,s);softRender()}).catch(()=>{})}
 let wq=Promise.resolve();
@@ -126,7 +126,7 @@ async function pushAll(d,wipe,say){
   const run=async j=>{for(let t=0;t<5;t++){try{await j();return}catch(e){if(e&&e.code==='resource_exhausted'){await new Promise(r=>setTimeout(r,800*(t+1)));continue}throw e}}throw {code:'unavailable'}};
   await Promise.all(Array.from({length:4},async()=>{while(i<jobs.length){const j=jobs[i++];try{await run(j)}catch(e){bad++;last=e}done++;if(done%10===0)say('Mengunggah '+done+' / '+jobs.length+'…')}}));
   return {bad,last}}
-const KAT=['Indukan jantan','Indukan betina','Telur tetas','DOD / anak','Grower'];
+const KAT=['Telur tetas','DOD / anak','Grower'];
 const PJ={'Pembelian (+)':1,'Menetas (+)':1,'Pindah masuk (+)':1,'Mati (−)':-1,'Terjual (−)':-1,'Afkir (−)':-1,'Pindah keluar (−)':-1};
 const KC=[["Penjualan Entok Potong/Afkir","Masuk","Operasi"],["Penjualan Telur Entok","Masuk","Operasi"],["Penjualan DOD/Bibit Entok","Masuk","Operasi"],["Penjualan Pupuk Kandang","Masuk","Operasi"],["Pendapatan Operasional Lain","Masuk","Operasi"],["Setoran Modal Pemilik","Masuk","Pendanaan"],["Pinjaman Diterima","Masuk","Pendanaan"],["Pembelian DOD/Bibit","Keluar","Operasi"],["Pembelian Bibit Grower/Induk","Keluar","Operasi"],["Pakan (Dedak/Konsentrat/Jagung)","Keluar","Operasi"],["Obat, Vitamin & Vaksin","Keluar","Operasi"],["Upah Tenaga Kerja","Keluar","Operasi"],["Listrik, Air & BBM","Keluar","Operasi"],["Perawatan & Perbaikan Kandang","Keluar","Operasi"],["Transportasi & Pengiriman","Keluar","Operasi"],["Biaya Operasional Lain","Keluar","Operasi"],["Pembelian Peralatan/Kandang Baru","Keluar","Investasi"],["Pembayaran Pinjaman","Keluar","Pendanaan"],["Prive (Penarikan Pemilik)","Keluar","Pendanaan"]];
 const KM=Object.fromEntries(KC.map(x=>[x[0],x]));
@@ -187,7 +187,7 @@ function vRing(){
   <div class="c"><b>${nf(kG*0.4)} kg</b><span>Pagi 40% (grower/indukan)</span></div>
   <div class="c"><b>${nf(kG*0.6)} kg</b><span>Sore 60% (grower/indukan)</span></div>
   ${[['Starter',kS],['Grower/Induk',kG]].map(([f,butuh])=>{const s=pakanBal(r=>r.fase===f);return `<div class="c"><b class="${s<butuh?'neg':''}">${butuh>0?nf(s/butuh)+' hari':'-'}</b><span>Stok ${f} cukup untuk</span></div>`}).join('')}</div>
-  <p class="sub">Telur tetas tidak dihitung. Starter = kategori "DOD / anak" (pakan pabrikan, ${nf(db.dStart)} g per ekor). Grower/indukan = Grower + Indukan jantan + Indukan betina (${nf(db.dGrow)} g per ekor), dibagi dua kali makan: 40% pagi, 60% sore. Dosis bisa diubah di tab Pakan.</p>
+  <p class="sub">Telur tetas tidak dihitung. Starter = kategori "DOD / anak" (pakan pabrikan, ${nf(db.dStart)} g per ekor). Grower/indukan = kategori Grower (${nf(db.dGrow)} g per ekor), dibagi dua kali makan: 40% pagi, 60% sore. Dosis bisa diubah di tab Pakan.</p>
   <h2>Populasi per kategori</h2>
   <div class="tw"><table><tr><th>Kategori</th><th class="r">Jumlah</th></tr>${KAT.map(k=>`<tr><td>${k}</td><td class="r">${nf(p[k])}</td></tr>`).join('')}</table></div>
   <h2>Kas 5 transaksi terakhir</h2>${tbl([['Tanggal',r=>r.tgl],['Kategori',r=>esc(r.kat)],['Jumlah',r=>`<span class="${r.tipe==='Masuk'?'pos':'neg'}">${r.tipe==='Masuk'?'+':'−'} ${rp(r.jml)}</span>`,'r']],byDate(db.kas).slice(0,5),'kas')}`;
@@ -208,7 +208,7 @@ function vPop(){
 const RAC=[['Dedak padi',390],['Jagung giling',250],['Konsentrat',200],['Cacah hijauan',150],['Premiks / mineral / garam',10]];
 let fN={s:null,g:null,u:14};
 const fk=g=>g>=1000?nf(g/1000)+' kg':nf(g)+' g';
-function fase(){const p=popBal(()=>true);return{nS:p['DOD / anak'],nG:p['Indukan jantan']+p['Indukan betina']+p['Grower']}}
+function fase(){const p=popBal(()=>true);return{nS:p['DOD / anak'],nG:p['Grower']}}
 function outStart(n,d){return `<div class="g"><div class="c"><b>${nf(n*d/1000)} kg</b><span>Pakan pabrikan sehari (${nf(n)} ekor × ${nf(d)} g)</span></div><div class="c"><b>${nf(n*25/1000)} – ${nf(n*90/1000)} kg</b><span>Rentang sehari (25–90 g per ekor)</span></div></div>`}
 function outGrow(n,d){const k=n*d/1000,t=sum(RAC,x=>x[1]);
   return `<div class="g"><div class="c"><b>${nf(k)} kg</b><span>Kebutuhan sehari (${nf(n)} ekor × ${nf(d)} g)</span></div><div class="c"><b>${nf(k*0.4)} kg</b><span>Pagi 40%</span></div><div class="c"><b>${nf(k*0.6)} kg</b><span>Sore 60%</span></div></div>
@@ -239,7 +239,7 @@ function vPakan(){
   <div class="c"><p class="sub" style="margin:0 0 10px">Dosis 100–150 g per ekor per hari, dibagi dua kali makan: 40% pagi dan 60% sore.</p>
   <div class="g"><label>Jumlah ekor<input type="number" id="grN" min="0" step="1" value="${nG}"></label><label>Dosis per ekor (g/hari)<input type="number" id="grD" min="100" max="150" step="1" value="${db.dGrow}"></label></div>
   <div id="grOut" style="margin-top:10px">${outGrow(nG,db.dGrow)}</div>
-  <p class="sub" style="margin:8px 0 0">Jumlah ekor awal = Grower + Indukan jantan + Indukan betina.</p></div>
+  <p class="sub" style="margin:8px 0 0">Jumlah ekor awal = kategori Grower.</p></div>
   <div class="row" style="align-items:flex-end;justify-content:space-between"><h2 style="margin:0">Riwayat pakan</h2>
   <div class="row" style="align-items:flex-end;margin:0"><label style="min-width:170px">Periode PDF<select id="pper"><option value="">Semua periode</option>${[...new Set(db.pakan.map(r=>r.tgl.slice(0,7)))].sort().reverse().map(m=>`<option value="${m}"${m===pakPer?' selected':''}>${new Date(m+'-01T00:00:00').toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</option>`).join('')}</select></label><button class="p" data-a="pdfpakan">Unduh PDF</button></div></div>
   <p id="pkmsg" class="sub" style="margin:6px 0 0"></p>${[['Starter','Stok Pakan Fase Starter'],['Grower/Induk','Stok Pakan Fase Grower/Induk'],['','Belum ditentukan fase']].map(([f,judul])=>{const di=r=>(r.fase||'')===f,rows=db.pakan.filter(di);return f||rows.length?`<h2>${judul}</h2><div class="g"><div class="c"><b>${nf(pakanBal(di))} kg</b><span>Stok sekarang</span></div></div>${tbl([['Tanggal',r=>r.tgl],['Waktu',r=>r.jam||'-'],['Jenis',r=>esc(r.jenis)],['Catatan',r=>r.tipe],['Kg',r=>nf(r.kg),'r'],['Harga',r=>r.harga?rp(r.harga):'-','r'],['Keterangan',r=>esc(r.ket)]],byDate(rows),'pakan')}`:''}).join('')}`;
